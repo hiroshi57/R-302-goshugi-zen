@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ご祝儀・香典 早見 — 関係性から相場とマナーを確認</title>
+<style>
+  :root{--bg:#0f1117;--card:#1a1d27;--card2:#232734;--ink:#e8eaf0;--sub:#9aa3b8;--accent:#c9a24b;--line:#2c3142;--warn:#ffb454}
+  @media (prefers-color-scheme:light){:root{--bg:#f7f5f0;--card:#fff;--card2:#efebe2;--ink:#241f16;--sub:#6a6253;--line:#e5ded0}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Mincho ProN","Noto Serif JP","Hiragino Sans",serif;line-height:1.7}
+  header{max-width:760px;margin:0 auto;padding:28px 20px 6px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .lead{color:var(--sub);font-size:.92rem;margin:0;font-family:"Hiragino Sans",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:12px 20px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+  label{display:block;font-size:.85rem;color:var(--sub);margin:12px 0 4px;font-family:"Hiragino Sans",sans-serif}
+  select{width:100%;padding:11px 12px;background:var(--card2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:1rem;font-family:"Hiragino Sans",sans-serif}
+  .seg{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .seg button{flex:1;min-width:90px;padding:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:9px;cursor:pointer;font-family:"Hiragino Sans",sans-serif}
+  .seg button.on{background:var(--accent);color:#1a1200;border-color:var(--accent);font-weight:700}
+  .result{text-align:center;padding:22px 14px;margin-top:8px;background:var(--card2);border-radius:12px}
+  .amt{font-size:2.1rem;font-weight:800;color:var(--accent);font-family:"Hiragino Sans",sans-serif}
+  .range{color:var(--sub);font-size:.95rem;font-family:"Hiragino Sans",sans-serif}
+  .notes{font-family:"Hiragino Sans",sans-serif;font-size:.9rem;margin-top:14px}
+  .notes li{margin:6px 0;color:var(--ink)}
+  .disc{font-family:"Hiragino Sans",sans-serif;color:var(--sub);font-size:.8rem;margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+  .foot{color:var(--sub);font-size:.8rem;text-align:center;margin-top:24px;font-family:"Hiragino Sans",sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 ご祝儀・香典 早見</h1>
+  <p class="lead">相手との関係と年代を選ぶと、一般的に言われる金額の目安とマナーの注意点を表示します。あくまで慣習上の目安で、地域・間柄により変わります。</p>
+</header>
+<main>
+  <div class="card">
+    <label>用途</label>
+    <div class="seg" id="kind">
+      <button data-v="wedding" class="on">結婚ご祝儀</button>
+      <button data-v="funeral">香典</button>
+      <button data-v="birth">出産祝い</button>
+    </div>
+
+    <label>相手との関係</label>
+    <select id="rel"></select>
+
+    <label>あなたの年代</label>
+    <div class="seg" id="age">
+      <button data-v="20" class="on">20代</button>
+      <button data-v="30">30代</button>
+      <button data-v="40">40代以上</button>
+    </div>
+
+    <div class="result">
+      <div class="amt" id="amt">—</div>
+      <div class="range" id="range"></div>
+    </div>
+
+    <ul class="notes" id="notes"></ul>
+    <div class="disc">
+      ※ 表示額は冠婚葬祭の一般的な慣習として広く紹介されている目安です。正式な決まりではなく、
+      地域の風習・付き合いの深さ・連名かどうかで変わります。迷う場合は周囲の同じ立場の方に合わせるのが無難です。
+    </div>
+  </div>
+  <p class="foot">計算はすべてこの端末内で実行されます。入力内容は外部に送信されません。</p>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  // データ: 用途ごとに 関係 -> {base(目安中央値), lo, hi} を年代係数なしの基準で持つ。
+  // 値は冠婚葬祭マナーで一般に紹介される目安（単位:万円は内部では円）。
+  var TABLE = {
+    wedding: {
+      label:"結婚ご祝儀",
+      unit:"円",
+      rels:[
+        {k:"friend", name:"友人・同僚", lo:30000, mid:30000, hi:30000, ageUp:true},
+        {k:"cousin", name:"いとこ", lo:30000, mid:30000, hi:50000, ageUp:true},
+        {k:"nephew", name:"甥・姪", lo:30000, mid:50000, hi:100000, ageUp:true},
+        {k:"sibling", name:"兄弟姉妹", lo:50000, mid:50000, hi:100000, ageUp:true},
+        {k:"boss", name:"上司", lo:30000, mid:30000, hi:50000, ageUp:true}
+      ],
+      notes:[
+        "結婚ご祝儀は「割り切れない奇数」が吉とされ、2万円は避け 3万円が基本です（2万は夫婦ペアの意味で許容とする説もあり）。",
+        "4万・9万は「死・苦」を連想するため避けます。",
+        "新札を用意し、ふくさに包んで持参するのが丁寧です。"
+      ]
+    },
+    funeral: {
+      label:"香典",
+      unit:"円",
+      rels:[
+        {k:"colleague", name:"職場関係・知人", lo:3000, mid:5000, hi:10000, ageUp:true},
+        {k:"friend", name:"友人・その家族", lo:5000, mid:5000, hi:10000, ageUp:true},
+        {k:"relative", name:"親戚（叔父叔母等）", lo:10000, mid:10000, hi:30000, ageUp:true},
+        {k:"grandparent", name:"祖父母", lo:10000, mid:10000, hi:50000, ageUp:true},
+        {k:"parent", name:"親", lo:30000, mid:50000, hi:100000, ageUp:true}
+      ],
+      notes:[
+        "香典は「4・9」を避けます。偶数も割り切れる＝縁が切れるとして避ける地域があります。",
+        "新札は「不幸を予期していた」印象になるため、使用感のあるお札を用いるのが一般的です（新札しかない場合は一度折り目を付けます）。",
+        "表書きは宗派で異なります（仏式『御霊前/御香典』、神式『御玉串料』、キリスト教『御花料』）。"
+      ]
+    },
+    birth: {
+      label:"出産祝い",
+      unit:"円",
+      rels:[
+        {k:"friend", name:"友人・同僚", lo:3000, mid:5000, hi:10000, ageUp:false},
+        {k:"relative", name:"親戚", lo:5000, mid:10000, hi:10000, ageUp:false},
+        {k:"sibling", name:"兄弟姉妹", lo:10000, mid:10000, hi:30000, ageUp:false},
+        {k:"grandchild", name:"孫", lo:10000, mid:30000, hi:100000, ageUp:false}
+      ],
+      notes:[
+        "出産祝いは退院後〜お宮参り(生後1か月)頃までに贈るのが一般的です。",
+        "金額より品物で贈ることも多い場面です。現金の場合は新札が好まれます。",
+        "4・9を避けるのは他と同様です。"
+      ]
+    }
+  };
+
+  var state = {kind:"wedding", rel:null, age:"20"};
+
+  function fillRels(){
+    var t=TABLE[state.kind];
+    $("rel").innerHTML = t.rels.map(function(r){return '<option value="'+r.k+'">'+r.name+'</option>';}).join("");
+    state.rel = t.rels[0].k;
+  }
+
+  function calc(){
+    var t=TABLE[state.kind];
+    var r = t.rels.filter(function(x){return x.k===state.rel;})[0];
+    if(!r){ return; }
+    // 年代による引き上げ: ageUp のとき 30代は mid寄り、40代以上は hi寄り
+    var val = r.mid, lo=r.lo, hi=r.hi;
+    if(r.ageUp){
+      if(state.age==="30"){ val = Math.round((r.mid + r.hi)/2 / 1000)*1000; }
+      else if(state.age==="40"){ val = r.hi; }
+      else { val = r.mid; }
+    }
+    $("amt").textContent = "約 " + (val).toLocaleString("ja-JP") + " 円";
+    $("range").textContent = "一般的な目安レンジ: " + lo.toLocaleString("ja-JP") + "〜" + hi.toLocaleString("ja-JP") + " 円";
+    $("notes").innerHTML = t.notes.map(function(n){return "<li>"+n+"</li>";}).join("");
+  }
+
+  // セグメント(用途)
+  $("kind").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b)return;
+    Array.prototype.forEach.call(this.children,function(c){c.classList.remove("on");});
+    b.classList.add("on"); state.kind=b.getAttribute("data-v");
+    fillRels(); calc();
+  });
+  $("age").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b)return;
+    Array.prototype.forEach.call(this.children,function(c){c.classList.remove("on");});
+    b.classList.add("on"); state.age=b.getAttribute("data-v"); calc();
+  });
+  $("rel").addEventListener("change",function(){ state.rel=this.value; calc(); });
+
+  fillRels(); calc();
+})();
+</script>
+</body>
+</html>
